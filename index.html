@@ -91,6 +91,8 @@ main{padding:26px 0 64px}
     .tab:hover{color:var(--gold-2);border-color:var(--gold-2)}
     .tab.active{background:linear-gradient(135deg,#2a2b2f,#4a4c52);color:#fff;border-color:transparent}
     .tab .n{opacity:.72;font-weight:500}
+    .month-filter{border:1px solid var(--line);background:var(--card-2);color:var(--ink);padding:8px 11px;border-radius:999px;font:inherit;font-size:.78rem;min-height:38px}
+    .month-filter[hidden]{display:none}
     .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
     .search{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 15px;color:var(--ink);font:inherit;font-size:.84rem;width:215px;outline:none;transition:border-color .2s}
     .search::placeholder{color:#9a9ca2}
@@ -222,6 +224,8 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
         <button class="tab" data-f="APPROVED">Approved <span class="n" id="cApproved">(0)</span></button>
         <button class="tab" data-f="REJECTED">Rejected <span class="n" id="cRejected">(0)</span></button>
         <button class="tab" data-f="COMPLETED">Selesai <span class="n" id="cCompleted">(0)</span></button>
+        <button class="tab" data-f="MONTH" id="monthTab">Bulan</button>
+        <input type="month" class="month-filter" id="monthFilter" aria-label="Pilih bulan tempahan" hidden>
       </div>
       <div class="tools">
         <input type="search" class="search" id="search" placeholder="Cari nama / telefon / rujukan…">
@@ -394,6 +398,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   var DATA = [];
   var filter = 'ALL';
   var query = '';
+  var selectedMonth = toDateStr(new Date()).slice(0, 7);
   var salesChart = null, svcChart = null;
   var PALETTE = ['#2a2b2f','#6b6e75','#9a9ca2','#c4c6cb','#4a4c52','#85888f','#b3b5ba','#1e9e57','#d93636','#b7791f'];
 
@@ -552,7 +557,9 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     });
   }
   function matches(b) {
-    if (filter !== 'ALL' && normalizeStatus(b.status) !== filter) return false;
+    if (filter === 'MONTH') {
+      if (!b.tarikh || String(b.tarikh).slice(0, 7) !== selectedMonth) return false;
+    } else if (filter !== 'ALL' && normalizeStatus(b.status) !== filter) return false;
     if (query) {
       var names = getList(b).map(function (s) { return s.nama; }).join(' ');
       var hay = [b.nama, b.telefon, b.whatsapp, b.email, b.refCode, names].join(' ').toLowerCase();
@@ -963,6 +970,12 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     document.querySelectorAll('#tabs .tab').forEach(function (x) { x.classList.remove('active'); });
     t.classList.add('active');
     filter = t.getAttribute('data-f');
+    $('monthFilter').hidden = filter !== 'MONTH';
+    if (filter === 'MONTH' && !$('monthFilter').value) $('monthFilter').value = selectedMonth;
+    render();
+  });
+  $('monthFilter').addEventListener('change', function () {
+    selectedMonth = this.value || toDateStr(new Date()).slice(0, 7);
     render();
   });
   $('search').addEventListener('input', function () {
