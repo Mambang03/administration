@@ -429,16 +429,16 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   if (sessionStorage.getItem('hous_admin_ok') === '1') unlock();
 
   /* ============ FIREBASE ============ */
-  var db = null;
+  var housAdminDb = null;
   function startFirebase() {
     try {
       if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-      db = firebase.database();
+      housAdminDb = firebase.database();
     } catch (e) {
       showBanner('Firebase gagal dimulakan: ' + e.message);
       return;
     }
-    db.ref('bookings').on('value', function (snap) {
+    housAdminDb.ref('bookings').on('value', function (snap) {
       var val = snap.val() || {};
       DATA = Object.keys(val).map(function (k) {
         var b = val[k];
@@ -662,13 +662,13 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   /* ============ SLOT HANDLING ============ */
   function releaseSlots(b) {
     return new Promise(function (resolve, reject) {
-      if (!db) { reject(new Error('Firebase belum disambungkan.')); return; }
+      if (!housAdminDb) { reject(new Error('Firebase belum disambungkan.')); return; }
       if (!b || !b.tarikh || !b.refCode) {
         reject(new Error('Tarikh atau nombor rujukan tempahan tiada. Slot tidak dipadam untuk mengelakkan slot pelanggan lain terjejas.'));
         return;
       }
 
-      var dateRef = db.ref('slots/' + b.tarikh);
+      var dateRef = housAdminDb.ref('slots/' + b.tarikh);
       // Semak seluruh node tarikh supaya slot ujian tetap dapat dilepaskan
       // walaupun slotRefs tiada atau tidak lengkap dalam rekod booking.
       dateRef.once('value').then(function (snap) {
@@ -701,7 +701,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   }
 
   function claimSlotsFor(b, cb) {
-    if (!db) { cb(true); return; }
+    if (!housAdminDb) { cb(true); return; }
     var keys = getSlotKeys(b);
     var claimed = [];
     var idx = 0;
@@ -709,7 +709,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     function next() {
       if (idx >= keys.length) { cb(true); return; }
       var k = keys[idx];
-      db.ref('slots/' + b.tarikh + '/' + k).transaction(function (cur) {
+      housAdminDb.ref('slots/' + b.tarikh + '/' + k).transaction(function (cur) {
         return (cur === null || cur === b.refCode) ? b.refCode : undefined;
       }, function (err, committed) {
         if (err || !committed) {
@@ -718,7 +718,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
           (function rollback() {
             if (!rb.length) { cb(false); return; }
             var k2 = rb.shift();
-            db.ref('slots/' + b.tarikh + '/' + k2).transaction(function (cur) {
+            housAdminDb.ref('slots/' + b.tarikh + '/' + k2).transaction(function (cur) {
               return cur === b.refCode ? null : undefined;
             }, function () { rollback(); }, false);
           })();
@@ -748,7 +748,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
         // admin boleh cuba semula dan tiada slot tertinggal tanpa rekod.
         releaseSlots(b)
           .then(function (result) {
-            return db.ref('bookings/' + key).remove().then(function () { return result; });
+            return housAdminDb.ref('bookings/' + key).remove().then(function () { return result; });
           })
           .then(function (result) {
             if (result.released === 0) {
@@ -770,7 +770,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     var wasRejected = normalizeStatus(b.status) === 'REJECTED';
 
     function save() {
-      db.ref('bookings/' + key + '/status').set(newSt)
+      housAdminDb.ref('bookings/' + key + '/status').set(newSt)
         .then(function () {
           if (newSt === 'REJECTED') {
             return releaseSlots(b).catch(function (err) {
@@ -913,12 +913,12 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
 
   /* ============ PEMBERSIHAN SLOT YATIM ============ */
   function cleanupOrphanSlots() {
-    if (!db) { alert('Firebase belum disambungkan.'); return; }
+    if (!housAdminDb) { alert('Firebase belum disambungkan.'); return; }
     if (!confirm('Bersihkan slot yang tidak lagi mempunyai tempahan aktif? Slot milik booking aktif akan dikekalkan.')) return;
 
     Promise.all([
-      db.ref('bookings').once('value'),
-      db.ref('slots').once('value')
+      housAdminDb.ref('bookings').once('value'),
+      housAdminDb.ref('slots').once('value')
     ]).then(function (snaps) {
       var bookings = snaps[0].val() || {};
       var slotsByDate = snaps[1].val() || {};
@@ -954,7 +954,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
         alert('Tiada slot yatim ditemui. Semua slot yang mempunyai nombor rujukan aktif dikekalkan.');
         return;
       }
-      return db.ref().update(updates).then(function () {
+      return housAdminDb.ref().update(updates).then(function () {
         alert(removed + ' slot yatim berjaya dibersihkan. Tempahan aktif tidak diubah.');
       });
     }).catch(function (err) {
