@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HOUS Barbershop — Admin Dashboard. Pantau tempahan, sales, servis popular dan urus status tempahan.">
+  <meta name="robots" content="noindex,nofollow">
+  <title>HOUS Barbershop — Admin Dashboard</title>
+  <link id="fav" rel="icon" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Pustaka carta & export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#ffffff; --bg-2:#f1f1f2; --card:#f6f6f7; --card-2:#ffffff;
+      --gold:#6b6e75; --gold-2:#2a2b2f; --ink:#141416; --muted:#6a6c72;
+      --line:rgba(0,0,0,.14); --line-2:rgba(0,0,0,.09);
+      --red:#d93636; --green:#1e9e57; --amber:#b7791f;
+      color-scheme:light;
+    }
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Poppins',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+    .container{width:min(1180px,94%);margin-inline:auto}
+    .barber-strip{height:6px;background:repeating-linear-gradient(45deg,var(--gold) 0 12px,#181818 12px 24px)}
+
+/* ====== PINTU PIN ====== */
+    .gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(700px 380px at 50% 18%,rgba(0,0,0,.06),var(--bg) 70%)}
+    .gate-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:38px 36px;width:min(390px,92%);text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.12)}
+    .gate-logo{height:64px;width:auto;display:block;margin:0 auto 6px}
+    .gate-card h1{font-family:'Bebas Neue',sans-serif;font-size:2.3rem;letter-spacing:.12em;margin-top:6px}
+    .gate-card h1 span{color:var(--gold)}
+    .gate-card p{color:var(--muted);font-size:.84rem;margin:6px 0 22px}
+    .gate-card input{width:100%;background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:14px;color:var(--ink);font:inherit;font-size:1.15rem;text-align:center;letter-spacing:.45em;outline:none}
+    .gate-card input:focus{border-color:var(--gold-2);box-shadow:0 0 0 3px rgba(0,0,0,.1)}
+    .gate-card .btn{width:100%;margin-top:14px}
+    .gate-err{color:var(--red);font-size:.78rem;min-height:1.3em;margin-top:12px}
+    .gate-hint{color:var(--muted);font-size:.68rem;margin-top:4px;opacity:.8}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:none;cursor:pointer;background:linear-gradient(135deg,#2a2b2f,#4a4c52);color:#fff;font-weight:700;font-size:.95rem;padding:14px 28px;border-radius:14px;letter-spacing:.03em;transition:transform .25s,box-shadow .25s;text-decoration:none;font-family:inherit}
+    .btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.22)}
+    .shake{animation:shake .35s}
+    @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+
+/* ====== HEADER ====== */
+    .admin-header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--line-2)}
+    .nav{display:flex;align-items:center;justify-content:space-between;padding:13px 0;gap:12px}
+    .brand{display:flex;align-items:center;gap:14px}
+    .brand-logo{height:32px;width:auto;display:block}
+    .brand-tag{font-size:.58rem;letter-spacing:.4em;color:var(--gold);font-weight:600;padding-left:14px;border-left:1px solid var(--line)}
+    .head-right{display:flex;align-items:center;gap:16px}
+    .live{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.72rem;font-weight:600;letter-spacing:.1em}
+    .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.8s infinite}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,158,87,.45)}70%{box-shadow:0 0 0 9px rgba(30,158,87,0)}100%{box-shadow:0 0 0 0 rgba(30,158,87,0)}}
+    .logout{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 14px;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;transition:.2s}
+    .logout:hover{color:var(--red);border-color:rgba(217,54,54,.45)}
+    @media(max-width:560px){.live span{display:none}.brand-tag{display:none}}
+
+main{padding:26px 0 64px}
+    .banner{display:none;background:rgba(217,54,54,.08);border:1px solid rgba(217,54,54,.4);color:#b42318;padding:13px 18px;border-radius:12px;font-size:.84rem;margin-bottom:18px}
+    .banner.show{display:block}
+    .page-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:.1em;margin-bottom:20px}
+    .page-title span{color:var(--gold)}
+
+/* ====== KAD STATISTIK ====== */
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+    .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;transition:transform .2s}
+    .stat:hover{transform:translateY(-3px)}
+    .stat .ico{font-size:1.35rem}
+    .stat .lbl{color:var(--muted);font-size:.68rem;letter-spacing:.16em;font-weight:600;margin-top:8px}
+    .stat .val{font-family:'Bebas Neue',sans-serif;font-size:2.15rem;letter-spacing:.04em;line-height:1.15;margin-top:2px}
+    .stat .val.gold{color:var(--gold-2)}
+    .stat .sub{color:var(--muted);font-size:.68rem;margin-top:2px}
+    @media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:440px){.stats{grid-template-columns:1fr}}
+
+/* ====== CARTA ====== */
+    .charts{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-bottom:20px}
+    @media(max-width:860px){.charts{grid-template-columns:1fr}}
+    .chart-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 20px 14px}
+    .chart-card h3{font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:.09em}
+    .chart-card .note{color:var(--muted);font-size:.7rem;margin-bottom:10px}
+    .chart-box{position:relative;height:272px}
+
+/* ====== TOOLBAR ====== */
+    .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:9px 16px;border-radius:999px;font:inherit;font-size:.79rem;font-weight:600;cursor:pointer;transition:.2s}
+    .tab:hover{color:var(--gold-2);border-color:var(--gold-2)}
+    .tab.active{background:linear-gradient(135deg,#2a2b2f,#4a4c52);color:#fff;border-color:transparent}
+    .tab .n{opacity:.72;font-weight:500}
+    .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+    .search{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 15px;color:var(--ink);font:inherit;font-size:.84rem;width:215px;outline:none;transition:border-color .2s}
+    .search::placeholder{color:#9a9ca2}
+    .search:focus{border-color:var(--gold-2)}
+    .mini-btn{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);color:var(--gold-2);padding:10px 16px;border-radius:12px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;transition:.2s;white-space:nowrap}
+    .mini-btn:hover{background:rgba(0,0,0,.06);transform:translateY(-1px)}
+    .mini-btn svg{flex:none}
+
+/* ====== JADUAL ====== */
+    .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:auto}
+    table{width:100%;border-collapse:collapse;min-width:980px}
+    thead th{font-size:.66rem;letter-spacing:.16em;color:var(--muted);text-align:left;padding:14px 16px;border-bottom:1px solid var(--line-2);background:rgba(0,0,0,.03);white-space:nowrap}
+    tbody td{padding:14px 16px;border-bottom:1px solid rgba(0,0,0,.06);font-size:.85rem;vertical-align:middle}
+    tbody tr:last-child td{border-bottom:none}
+    tbody tr:hover{background:rgba(0,0,0,.035)}
+    .t-date{font-weight:600;white-space:nowrap}
+    .t-sub{color:var(--muted);font-size:.7rem;margin-top:2px;white-space:nowrap}
+    .t-name{font-weight:600;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .t-price{font-family:'Bebas Neue',sans-serif;font-size:1.18rem;color:var(--gold-2);letter-spacing:.05em;margin-top:1px}
+    .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:.64rem;font-weight:700;letter-spacing:.1em}
+    .st-PENDING{background:rgba(183,121,31,.12);color:var(--amber);border:1px solid rgba(183,121,31,.4)}
+    .st-APPROVED{background:rgba(30,158,87,.1);color:var(--green);border:1px solid rgba(30,158,87,.4)}
+    .st-REJECTED{background:rgba(217,54,54,.09);color:var(--red);border:1px solid rgba(217,54,54,.4)}
+    .st-COMPLETED{background:rgba(30,158,87,.08);color:var(--green);border:1px solid rgba(30,158,87,.3)}
+    .status-sel{display:block;margin-top:7px;background:var(--card-2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:6px 9px;font:inherit;font-size:.74rem;cursor:pointer;outline:none}
+    .status-sel:focus{border-color:var(--gold-2)}
+    .status-sel.st-PENDING{color:var(--amber)}
+    .status-sel.st-APPROVED{color:var(--green)}
+    .status-sel.st-REJECTED{color:var(--red)}
+    .status-sel.st-COMPLETED{color:var(--green)}
+    .acts{display:flex;gap:6px}
+    .icon-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;font-size:.92rem;transition:.2s;text-decoration:none;font-family:inherit}
+    .icon-btn:hover{border-color:var(--gold-2);color:var(--gold-2);background:rgba(0,0,0,.06)}
+    .icon-btn.wa{color:var(--green)}
+    .icon-btn.wa:hover{border-color:var(--green);color:var(--green);background:rgba(30,158,87,.1)}
+    .icon-btn.del:hover{border-color:var(--red);color:var(--red);background:rgba(217,54,54,.09)}
+    .empty{display:none;text-align:center;padding:64px 20px;color:var(--muted);font-size:.9rem}
+    .empty.show{display:block}
+    .empty .big{font-size:2.8rem;margin-bottom:10px}
+    .table-hint{color:var(--muted);font-size:.7rem;margin-top:12px;text-align:center}
+
+footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
+    .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}
+  </style>
+</head>
+<body>
+<div class="barber-strip"></div>
+
+<!-- ====== PINTU PIN ====== -->
+<div class="gate" id="gate">
+  <div class="gate-card" id="gateCard">
+    <img class="gate-logo" id="imgGate" alt="HOUS Men Salon & Collective Studio" height="64">
+    <h1>ADMIN <span>LOGIN</span></h1>
+    <p>Papan Pemuka Pentadbiran — masukkan PIN untuk akses</p>
+    <input type="password" id="pinInput" placeholder="••••" inputmode="numeric" autocomplete="off">
+    <button class="btn" id="pinBtn">Masuk Dashboard</button>
+    <p class="gate-err" id="gateErr"></p>
+    <p class="gate-hint">PIN lalai: 1234 — tukar dalam skrip (cari ADMIN_PIN)</p>
+  </div>
+</div>
+
+<!-- ====== APLIKASI ====== -->
+<div id="app" hidden>
+  <header class="admin-header">
+    <div class="container nav">
+      <div class="brand">
+        <img class="brand-logo" id="imgLogo" alt="HOUS Men Salon & Collective Studio" height="32">
+        <span class="brand-tag">ADMIN DASHBOARD</span>
+      </div>
+      <div class="head-right">
+        <div class="live"><span class="live-dot" id="liveDot"></span><span>LIVE</span></div>
+        <button class="logout" id="logoutBtn">Log Keluar</button>
+      </div>
+    </div>
+  </header>
+
+<main class="container">
+    <div class="banner" id="dbBanner"></div>
+
+<h1 class="page-title">PAPAN PEMUKA <span>PENTADBIRAN</span></h1>
+
+<!-- Statistik -->
+    <div class="stats">
+      <div class="stat">
+        <div class="ico">💰</div>
+        <div class="lbl">JUMLAH SALES</div>
+        <div class="val gold" id="stSales">RM 0</div>
+        <div class="sub">tempahan disahkan sahaja</div>
+      </div>
+      <div class="stat">
+        <div class="ico">📋</div>
+        <div class="lbl">JUMLAH TEMPAHAN</div>
+        <div class="val" id="stTotal">0</div>
+        <div class="sub">semua tempahan diterima</div>
+      </div>
+      <div class="stat">
+        <div class="ico">⏳</div>
+        <div class="lbl">MENUNGGU</div>
+        <div class="val" id="stPending">0</div>
+        <div class="sub">perlu tindakan anda</div>
+      </div>
+      <div class="stat">
+        <div class="ico">✅</div>
+        <div class="lbl">DISAHKAN</div>
+        <div class="val" id="stApproved">0</div>
+        <div class="sub">tempahan berjaya</div>
+      </div>
+    </div>
+
+<!-- Carta -->
+    <div class="charts">
+      <div class="chart-card">
+        <h3>GRAF SALES HARIAN</h3>
+        <p class="note">Jumlah hasil (RM) mengikut tarikh tempahan — status DISAHKAN sahaja</p>
+        <div class="chart-box"><canvas id="salesChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>SERVIS PALING KERAP DIBOOKING</h3>
+        <p class="note">Bilangan tempahan setiap servis (kecuali ditolak)</p>
+        <div class="chart-box"><canvas id="svcChart"></canvas></div>
+      </div>
+    </div>
+
+<!-- Toolbar -->
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-f="ALL">Semua <span class="n" id="cAll">(0)</span></button>
+        <button class="tab" data-f="PENDING">Pending <span class="n" id="cPending">(0)</span></button>
+        <button class="tab" data-f="APPROVED">Approved <span class="n" id="cApproved">(0)</span></button>
+        <button class="tab" data-f="REJECTED">Rejected <span class="n" id="cRejected">(0)</span></button>
+        <button class="tab" data-f="COMPLETED">Selesai <span class="n" id="cCompleted">(0)</span></button>
+      </div>
+      <div class="tools">
+        <input type="search" class="search" id="search" placeholder="Cari nama / telefon / rujukan…">
+        <button class="mini-btn" id="btnExcel" title="Muat turun fail Excel — boleh dibuka / import terus ke Google Sheets">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          Google Sheets (Excel)
+        </button>
+        <button class="mini-btn" id="btnCsv" title="Muat turun fail CSV">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          CSV
+        </button>
+        <button class="mini-btn" id="btnCleanSlots" title="Buang slot yang tidak lagi mempunyai tempahan aktif">
+          Bersihkan Slot Yatim
+        </button>
+      </div>
+    </div>
+
+<!-- Jadual tempahan -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>TEMPAHAN</th>
+            <th>PELANGGAN</th>
+            <th>HUBUNGI</th>
+            <th>SERVIS</th>
+            <th>STATUS</th>
+            <th>TINDAKAN</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty">
+        <div class="big">💈</div>
+        <p>Tiada tempahan ditemui.</p>
+        <p style="font-size:.78rem;margin-top:6px">Tempahan baharu daripada borang pelanggan akan muncul di sini secara langsung (real-time).</p>
+      </div>
+    </div>
+    <p class="table-hint">💡 Tindakan: 💬 WhatsApp terus ke pelanggan  ·  ⬇ Resit PDF  ·  ✕ Padam. Status boleh ditukar terus dalam lajur STATUS.</p>
+  </main>
+
+<footer>
+    <div class="container foot">
+      <span>© <span id="year"></span> HOUS Barbershop — Admin Dashboard</span>
+      <span>Data sebenar dari Firebase Realtime Database (Singapore)</span>
+    </div>
+  </footer>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var ADMIN_PIN = '1234';
+  var OWNER_WA = '60139871345';
+
+  var firebaseConfig = {
+    apiKey: "AIzaSyD5leUX-zDKYzbvIWuHjTO7m1HflUeAegw",
+    authDomain: "hous-4a93c.firebaseapp.com",
+    databaseURL: "https://hous-4a93c-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "hous-4a93c",
+    storageBucket: "hous-4a93c.firebasestorage.app",
+    messagingSenderId: "112517018028",
+    appId: "1:112517018028:web:09a7f176db2e96a1998a09",
+    measurementId: "G-RTVQN35TN6"
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toDateStr(dt) { return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var HARI = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+  var BULAN = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+  function prettyDate(tarikh) {
+    if (!tarikh || !/^\d{4}-\d{2}-\d{2}$/.test(tarikh)) return tarikh || '-';
+    var dt = new Date(tarikh + 'T00:00:00');
+    return HARI[dt.getDay()] + ', ' + Number(tarikh.slice(8, 10)) + ' ' + BULAN[Number(tarikh.slice(5, 7)) - 1] + ' ' + tarikh.slice(0, 4);
+  }
+  function fmtTs(ts) {
+    if (!ts) return '-';
+    var d = new Date(ts);
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function normalizeStatus(s) {
+    if (s === 'BAHARU' || s === 'PENDING' || !s) return 'PENDING';
+    if (s === 'DISAHKAN') return 'APPROVED';
+    if (s === 'DITOLAK') return 'REJECTED';
+    if (s === 'SELESAI') return 'COMPLETED';
+    return s;
+  }
+  function statusLabel(s) {
+    s = normalizeStatus(s);
+    return s === 'APPROVED' ? 'DISAHKAN' : s === 'REJECTED' ? 'DITOLAK' : s === 'COMPLETED' ? 'SELESAI' : 'MENUNGGU';
+  }
+  function waNumberOf(b) {
+    var w = String(b.whatsapp || b.telefon || '').replace(/\D/g, '');
+    if (w.indexOf('60') === 0) return w;
+    if (w.indexOf('0') === 0) return '60' + w.slice(1);
+    return w;
+  }
+
+  /* ============ HELPERS MULTI-SERVIS ============ */
+  function normalizeServiceName(name) {
+    if (!name) return '-';
+    return String(name)
+      .replace(/Men's Haircut \+ Hairwash/g, 'Mens Haircut')
+      .replace(/Mens Haircut \+ Hairwash/g, 'Mens Haircut')
+      .replace(/Kids Haircut \+ Hairwash/g, 'Kids Haircut')
+      .replace(/Hairwash \+ Style/g, 'Hairwash')
+      .replace(/Hairwash \+ Styling/g, 'Hairwash');
+  }
+  function getList(b) {
+    if (Array.isArray(b.servisList)) return b.servisList.map(function (s) { return Object.assign({}, s, { nama: normalizeServiceName(s && s.nama) }); });
+    return [{ nama: normalizeServiceName(b.servis || '-'), harga: Number(b.harga) || 0, duration: 60 }];
+  }
+  function getTotal(b) {
+    return Number(b.jumlah != null ? b.jumlah : b.harga) || 0;
+  }
+  function bookingDuration(b) {
+    // Guna durasi tersimpan untuk tempahan berbilang servis; rekod lama fallback 60 minit.
+    var saved = Number(b && b.jumlahMinit);
+    if (saved > 0) return saved;
+    if (Array.isArray(b && b.servisList) && b.servisList.length) {
+      var total = b.servisList.reduce(function (sum, service) {
+        return sum + (Number(service && service.duration) || 60);
+      }, 0);
+      if (total > 0) return total;
+    }
+    return 60;
+  }
+  function timeRange(b) {
+    var match = String(b.masa || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return (b.masa || '-') + ' (' + bookingDuration(b) + ' min)';
+    var start = Number(match[1]) * 60 + Number(match[2]);
+    var end = start + bookingDuration(b);
+    function fmt(min) { return String(Math.floor((min % 1440) / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
+    return fmt(start) + '–' + fmt(end) + ' (' + bookingDuration(b) + ' min)';
+  }
+  function getSlotKeys(b) {
+    if (Array.isArray(b.slotRefs) && b.slotRefs.length) return b.slotRefs;
+    var match = String(b.masa || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return [];
+    var start = Number(match[1]) * 60 + Number(match[2]);
+    var duration = bookingDuration(b);
+    function keyAt(min) {
+      min = min % 1440;
+      return String(Math.floor(min / 60)).padStart(2, '0') + String(min % 60).padStart(2, '0');
+    }
+    var keys = [];
+    // Slot dikunci setiap 30 minit sepanjang keseluruhan tempoh servis.
+    for (var offset = 0; offset < duration; offset += 30) {
+      keys.push(keyAt(start + offset));
+    }
+    return keys;
+  }
+  function servisText(b) {
+    var list = getList(b);
+    if (list.length === 1) return list[0].nama;
+    return list.map(function (s, i) { return (i + 1) + '. ' + s.nama; }).join('\n');
+  }
+
+  var DATA = [];
+  var filter = 'ALL';
+  var query = '';
+  var salesChart = null, svcChart = null;
+  var PALETTE = ['#2a2b2f','#6b6e75','#9a9ca2','#c4c6cb','#4a4c52','#85888f','#b3b5ba','#1e9e57','#d93636','#b7791f'];
+
+  /* ============ PIN GATE ============ */
+  var gate = $('gate'), pinInput = $('pinInput');
+  function tryUnlock() {
+    if (pinInput.value === ADMIN_PIN) {
+      sessionStorage.setItem('hous_admin_ok', '1');
+      unlock();
+    } else {
+      $('gateErr').textContent = 'PIN salah. Sila cuba lagi.';
+      var card = $('gateCard');
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      pinInput.value = ''; pinInput.focus();
+    }
+  }
+  function unlock() {
+    gate.style.display = 'none';
+    $('app').hidden = false;
+    startFirebase();
+  }
+  $('pinBtn').addEventListener('click', tryUnlock);
+  pinInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryUnlock(); });
+  $('logoutBtn').addEventListener('click', function () {
+    sessionStorage.removeItem('hous_admin_ok');
+    location.reload();
+  });
+  if (sessionStorage.getItem('hous_admin_ok') === '1') unlock();
+
+  /* ============ FIREBASE ============ */
+  var db = null;
+  function startFirebase() {
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    } catch (e) {
+      showBanner('Firebase gagal dimulakan: ' + e.message);
+      return;
+    }
+    db.ref('bookings').on('value', function (snap) {
+      var val = snap.val() || {};
+      DATA = Object.keys(val).map(function (k) {
+        var b = val[k];
+        if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+        b._key = k;
+        return b;
+      }).filter(Boolean);
+      render();
+    }, function (err) {
+      console.error('HOUS admin database read failed:', err);
+      showBanner('Tidak dapat membaca database (' + (err.code || 'unknown') + '). Sila semak Rules Firebase dan akses admin.');
+      $('liveDot').style.background = 'var(--red)';
+      $('liveDot').style.animation = 'none';
+    });
+  }
+  function showBanner(msg) {
+    var b = $('dbBanner');
+    b.textContent = '⚠ ' + msg;
+    b.classList.add('show');
+  }
+
+  /* ============ CHARTS ============ */
+  function initCharts() {
+    if (!window.Chart) return;
+    Chart.defaults.color = '#6a6c72';
+    Chart.defaults.borderColor = 'rgba(0,0,0,.08)';
+    Chart.defaults.font.family = "'Poppins',sans-serif";
+
+    var centerTotal = {
+      id: 'centerTotal',
+      afterDraw: function (chart) {
+        var meta = chart.getDatasetMeta(0);
+        if (!meta.data.length) return;
+        var x = meta.data[0].x, y = meta.data[0].y;
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#141416';
+        ctx.font = "700 22px 'Poppins',sans-serif";
+        ctx.fillText(String(chart.$total || 0), x, y - 1);
+        ctx.fillStyle = '#6a6c72';
+        ctx.font = "600 9px 'Poppins',sans-serif";
+        ctx.fillText('TEMPAHAN', x, y + 15);
+        ctx.restore();
+      }
+    };
+
+    salesChart = new Chart($('salesChart'), {
+      type: 'bar',
+      data: { labels: [], datasets: [{ label: 'Sales (RM)', data: [], backgroundColor: 'rgba(42,43,47,.78)', borderColor: '#2a2b2f', borderWidth: 1.5, borderRadius: 6, maxBarThickness: 46 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' Sales: RM ' + c.parsed.y; } } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return 'RM ' + v; } } }, x: { grid: { display: false } } }
+      }
+    });
+
+    svcChart = new Chart($('svcChart'), {
+      type: 'doughnut',
+      plugins: [centerTotal],
+      data: { labels: [], datasets: [{ data: [], backgroundColor: PALETTE, borderColor: '#f6f6f7', borderWidth: 3, hoverOffset: 7 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: function (c) {
+                var tot = c.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                var v = c.parsed;
+                return ' ' + c.label + ': ' + v + ' tempahan' + (tot ? ' (' + Math.round(v / tot * 100) + '%)' : '');
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function updateCharts() {
+    // Sales harian
+    var salesByDate = {};
+    DATA.forEach(function (b) {
+      if (['APPROVED', 'COMPLETED'].indexOf(normalizeStatus(b.status)) !== -1) {
+        var d = b.tarikh || 'Tanpa tarikh';
+        salesByDate[d] = (salesByDate[d] || 0) + getTotal(b);
+      }
+    });
+    var sLabels = Object.keys(salesByDate).sort();
+    var sData = sLabels.map(function (k) { return salesByDate[k]; });
+    if (salesChart) { salesChart.data.labels = sLabels; salesChart.data.datasets[0].data = sData; salesChart.update(); }
+
+    // Pai servis
+    var cnt = {};
+    DATA.forEach(function (b) {
+      if (normalizeStatus(b.status) !== 'REJECTED') {
+        getList(b).forEach(function (s) {
+          cnt[s.nama] = (cnt[s.nama] || 0) + 1;
+        });
+      }
+    });
+    var pairs = Object.keys(cnt).map(function (k) { return [k, cnt[k]]; });
+    pairs.sort(function (a, b) { return b[1] - a[1]; });
+    if (svcChart) {
+      svcChart.$total = pairs.reduce(function (a, p) { return a + p[1]; }, 0);
+      svcChart.data.labels = pairs.map(function (p) { return p[0]; });
+      svcChart.data.datasets[0].data = pairs.map(function (p) { return p[1]; });
+      svcChart.update();
+    }
+  }
+
+  /* ============ RENDER ============ */
+  function sorted() {
+    return DATA.slice().sort(function (a, b) {
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+  }
+  function matches(b) {
+    if (filter !== 'ALL' && normalizeStatus(b.status) !== filter) return false;
+    if (query) {
+      var names = getList(b).map(function (s) { return s.nama; }).join(' ');
+      var hay = [b.nama, b.telefon, b.whatsapp, b.email, b.refCode, names].join(' ').toLowerCase();
+      if (hay.indexOf(query) === -1) return false;
+    }
+    return true;
+  }
+
+  function waMessage(b) {
+    var line = '------------------------------';
+    var head = '*HOUS BARBERSHOP*';
+    var ref = 'No. Rujukan: ' + (b.refCode || '-');
+    var list = getList(b);
+        var svcLines = list.map(function (s, i) {
+      return (i + 1) + '. ' + s.nama + ' — RM ' + s.harga;
+    }).join('\n');
+    var detail = 'Servis:\n' + svcLines + '\nJumlah: RM ' + getTotal(b) + '\nTarikh: ' + prettyDate(b.tarikh) + '\nMasa: ' + timeRange(b); 
+    var st = normalizeStatus(b.status);
+    if (st === 'APPROVED') {
+      return head + '\n\nTempahan anda TELAH DISAHKAN.\n' + line + '\n' + ref + '\n' + detail + '\n' + line + '\nKami menantikan kedatangan anda. Terima kasih!';
+    }
+    if (st === 'COMPLETED') {
+      return head + '\n\nTempahan anda telah SELESAI. Terima kasih kerana memilih HOUS Barbershop!\n' + line + '\n' + ref + '\n' + detail + '\n' + line + '\nKami berharap dapat berjumpa anda lagi.';
+    }
+    if (st === 'REJECTED') {
+      return head + '\n\nMaaf, tempahan anda TIDAK DAPAT DISAHKAN.\n' + line + '\n' + ref + '\n' + detail + '\n' + line + '\nSila hubungi kami di 013-987 1345 untuk pertanyaan atau buat tempahan baharu.';
+    }
+    return head + '\n\nTerima kasih atas tempahan anda! Tempahan anda sedang disemak.\n' + line + '\n' + ref + '\n' + detail + '\n' + line + '\nKami akan mengesahkan tempahan anda sebentar lagi.';
+  }
+
+  function render() {
+    // kad statistik
+    var total = 0, sales = 0, pend = 0, appr = 0;
+    DATA.forEach(function (b) {
+      total++;
+      var st = normalizeStatus(b.status);
+      if (st === 'APPROVED' || st === 'COMPLETED') { appr++; sales += getTotal(b); }
+      else if (st === 'PENDING') pend++;
+    });
+    $('stSales').textContent = 'RM ' + sales;
+    $('stTotal').textContent = total;
+    $('stPending').textContent = pend;
+    $('stApproved').textContent = appr;
+    $('cAll').textContent = '(' + total + ')';
+    $('cPending').textContent = '(' + pend + ')';
+    $('cApproved').textContent = '(' + appr + ')';
+    $('cRejected').textContent = '(' + DATA.filter(function (b) { return normalizeStatus(b.status) === 'REJECTED'; }).length + ')';
+    $('cCompleted').textContent = '(' + DATA.filter(function (b) { return normalizeStatus(b.status) === 'COMPLETED'; }).length + ')';
+
+    updateCharts();
+
+    var tbody = $('tbody');
+    var list = sorted().filter(matches);
+    tbody.innerHTML = '';
+    $('empty').classList.toggle('show', list.length === 0);
+
+    list.forEach(function (b) {
+      var st = normalizeStatus(b.status);
+      var waUrl = 'https://wa.me/' + waNumberOf(b) + '?text=' + encodeURIComponent(waMessage(b));
+      var services = getList(b);
+      var svcHtml = services.map(function (s) {
+        return '<div>' + esc(s.nama) + ' <span style="color:var(--muted);font-size:.75rem">— RM ' + esc(s.harga) + '</span></div>';
+      }).join('');
+      var jumlah = getTotal(b);
+      var jumlahMin = bookingDuration(b);
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><div class="t-date">' + esc(prettyDate(b.tarikh)) + '</div>' +
+        '<div class="t-sub">' + esc(timeRange(b)) + ' • diterima ' + esc(fmtTs(b.createdAt)) + '</div>' +
+        '<div class="t-sub">' + esc(b.refCode || '') + '</div></td>' +
+
+        '<td><div class="t-name" title="' + esc(b.nama) + '">' + esc(b.nama) + '</div>' +
+        '<div class="t-sub">' + esc(b.email || '-') + '</div></td>' +
+
+        '<td><div>' + esc(b.telefon || '-') + '</div>' +
+        '<div class="t-sub">WA: ' + esc(b.whatsapp || b.telefon || '-') + '</div></td>' +
+
+        '<td>' + svcHtml + '<div class="t-price">RM ' + esc(jumlah) + (jumlahMin ? ' <span style="color:var(--muted);font-size:.7rem">(' + jumlahMin + ' min)</span>' : '') + '</div></td>' +
+
+        '<td><span class="badge st-' + st + '">' + statusLabel(st) + '</span>' +
+        '<select class="status-sel st-' + st + '" data-key="' + esc(b._key) + '">' +
+        '<option value="PENDING"' + (st === 'PENDING' ? ' selected' : '') + '>Menunggu</option>' +
+        '<option value="APPROVED"' + (st === 'APPROVED' ? ' selected' : '') + '>Approve</option>' +
+        '<option value="REJECTED"' + (st === 'REJECTED' ? ' selected' : '') + '>Reject</option>' +
+        '<option value="COMPLETED"' + (st === 'COMPLETED' ? ' selected' : '') + '>Selesai</option>' +
+        '</select></td>' +
+
+        '<td><div class="acts">' +
+        '<a class="icon-btn wa" title="WhatsApp pelanggan" aria-label="WhatsApp pelanggan" href="' + waUrl + '" target="_blank" rel="noopener">' +
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.8 1.6 5.3 4 6.9V22l3.6-2c.8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3zm4.9 12.1c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.4.2.5.7 1.8.8 1.9.1.1.1.3 0 .5-.1.2-.1.3-.3.5l-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1.1 2.2 1.4 2.5 1.5.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.3.7-.2.3.1 1.6.8 1.9.9.3.2.5.2.6.4.1.1.1.7-.1 1.3z"/></svg></a>' +
+        '<button class="icon-btn" title="Muat turun resit PDF" aria-label="Muat turun resit" data-act="resit" data-key="' + esc(b._key) + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>' +
+        '<button class="icon-btn del" title="Padam tempahan" aria-label="Padam tempahan" data-act="del" data-key="' + esc(b._key) + '">✕</button>' +
+        '</div></td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  /* ============ SLOT HANDLING ============ */
+  function releaseSlots(b) {
+    return new Promise(function (resolve, reject) {
+      if (!db) { reject(new Error('Firebase belum disambungkan.')); return; }
+      if (!b || !b.tarikh || !b.refCode) {
+        reject(new Error('Tarikh atau nombor rujukan tempahan tiada. Slot tidak dipadam untuk mengelakkan slot pelanggan lain terjejas.'));
+        return;
+      }
+
+      var dateRef = db.ref('slots/' + b.tarikh);
+      // Semak seluruh node tarikh supaya slot ujian tetap dapat dilepaskan
+      // walaupun slotRefs tiada atau tidak lengkap dalam rekod booking.
+      dateRef.once('value').then(function (snap) {
+        var slots = snap.val() || {};
+        var updates = {};
+        Object.keys(slots).forEach(function (slotKey) {
+          // Hanya padam slot yang masih dimiliki oleh refCode booking ini.
+          if (slots[slotKey] === b.refCode) updates[slotKey] = null;
+        });
+
+        // Fallback untuk slotRefs yang diketahui; semak pemilik sekali lagi
+        // sebelum memadam, supaya tempahan lain tidak disentuh.
+        var keys = getSlotKeys(b);
+        keys.forEach(function (slotKey) {
+          if (Object.prototype.hasOwnProperty.call(slots, slotKey) &&
+              slots[slotKey] === b.refCode) {
+            updates[slotKey] = null;
+          }
+        });
+
+        if (!Object.keys(updates).length) {
+          resolve({ released: 0 });
+          return;
+        }
+        dateRef.update(updates).then(function () {
+          resolve({ released: Object.keys(updates).length });
+        }).catch(reject);
+      }).catch(reject);
+    });
+  }
+
+  function claimSlotsFor(b, cb) {
+    if (!db) { cb(true); return; }
+    var keys = getSlotKeys(b);
+    var claimed = [];
+    var idx = 0;
+
+    function next() {
+      if (idx >= keys.length) { cb(true); return; }
+      var k = keys[idx];
+      db.ref('slots/' + b.tarikh + '/' + k).transaction(function (cur) {
+        return (cur === null || cur === b.refCode) ? b.refCode : undefined;
+      }, function (err, committed) {
+        if (err || !committed) {
+          // rollback
+          var rb = claimed.slice();
+          (function rollback() {
+            if (!rb.length) { cb(false); return; }
+            var k2 = rb.shift();
+            db.ref('slots/' + b.tarikh + '/' + k2).transaction(function (cur) {
+              return cur === b.refCode ? null : undefined;
+            }, function () { rollback(); }, false);
+          })();
+          return;
+        }
+        claimed.push(k);
+        idx++;
+        next();
+      }, false);
+    }
+    next();
+  }
+
+  /* ============ ACTIONS ============ */
+  $('tbody').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var key = btn.getAttribute('data-key');
+    var b = null;
+    DATA.forEach(function (x) { if (x._key === key) b = x; });
+    if (!b) return;
+    if (btn.getAttribute('data-act') === 'resit') {
+      downloadReceipt(b);
+    } else if (btn.getAttribute('data-act') === 'del') {
+      if (confirm('Padam tempahan ' + (b.refCode || '') + ' (' + b.nama + ')?\nRekod booking dan slot yang dimiliki tempahan ini akan dipadam. Tindakan ini tidak boleh dibatalkan.')) {
+        // Lepaskan slot dahulu. Jika gagal, rekod booking dikekalkan supaya
+        // admin boleh cuba semula dan tiada slot tertinggal tanpa rekod.
+        releaseSlots(b)
+          .then(function (result) {
+            return db.ref('bookings/' + key).remove().then(function () { return result; });
+          })
+          .then(function (result) {
+            if (result.released === 0) {
+              alert('Tempahan dipadam. Tiada slot yang masih dikaitkan dengan nombor rujukan ini ditemui pada tarikh tersebut.');
+            }
+          })
+          .catch(function (err) { alert('Padam tempahan/slot gagal: ' + err.message); });
+      }
+    }
+  });
+
+  $('tbody').addEventListener('change', function (e) {
+    if (!e.target.classList.contains('status-sel')) return;
+    var key = e.target.getAttribute('data-key');
+    var newSt = e.target.value;
+    var b = null;
+    DATA.forEach(function (x) { if (x._key === key) b = x; });
+    if (!b) return;
+    var wasRejected = normalizeStatus(b.status) === 'REJECTED';
+
+    function save() {
+      db.ref('bookings/' + key + '/status').set(newSt)
+        .then(function () {
+          if (newSt === 'REJECTED') {
+            return releaseSlots(b).catch(function (err) {
+              alert('Status ditukar kepada REJECTED, tetapi slot tidak berjaya dilepaskan: ' + err.message);
+            });
+          }
+        })
+        .catch(function (err) { alert('Tukar status gagal: ' + err.message); render(); });
+    }
+
+    if (wasRejected && newSt !== 'REJECTED') {
+      claimSlotsFor(b, function (ok) {
+        if (!ok) {
+          alert('Salah satu slot untuk tempahan ini sudah diambil tempahan lain. Status tidak ditukar.');
+          render();
+          return;
+        }
+        save();
+      });
+    } else {
+      save();
+    }
+  });
+
+  /* ============ RESIT PDF ============ */
+  function downloadReceipt(b) {
+    var JS = window.jspdf && window.jspdf.jsPDF;
+    if (!JS) { alert('Pustaka PDF belum selesai dimuatkan. Sila cuba lagi.'); return; }
+    var doc = new JS({ unit: 'mm', format: 'a4' });
+    var DARK = [20, 20, 22], GREY = [106, 108, 114];
+
+    doc.setFillColor(42, 43, 47); doc.rect(0, 0, 210, 34, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(23);
+    doc.text('HOUS MEN SALON', 14, 16);
+    doc.setFontSize(8.5); doc.setTextColor(196, 198, 203);
+    doc.text('SISTEM TEMPAHAN ONLINE  |  WhatsApp: 013-987 1345', 14, 24);
+    doc.setDrawColor(42, 43, 47); doc.setLineWidth(0.9); doc.line(14, 40, 196, 40);
+
+    doc.setTextColor(DARK[0], DARK[1], DARK[2]); doc.setFontSize(16);
+    doc.text('RESIT TEMPAHAN', 14, 50);
+    doc.setFontSize(10); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('No. Rujukan: ' + (b.refCode || '-'), 196, 50, { align: 'right' });
+
+    doc.setFontSize(8.5); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('MAKLUMAT PELANGGAN', 14, 62);
+    doc.setFontSize(11); doc.setTextColor(DARK[0], DARK[1], DARK[2]);
+    var y = 70;
+    doc.text('Nama     : ' + (b.nama || '-'), 14, y); y += 7;
+    doc.text('Telefon  : ' + (b.telefon || '-'), 14, y); y += 7;
+    doc.text('WhatsApp : ' + (b.whatsapp || b.telefon || '-'), 14, y); y += 7;
+    doc.text('Email    : ' + (b.email || '-'), 14, y);
+
+    doc.setFontSize(8.5); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('MAKLUMAT TEMPAHAN', 118, 62);
+    doc.setFontSize(11); doc.setTextColor(DARK[0], DARK[1], DARK[2]);
+    var y2 = 70;
+    doc.text('Tarikh   : ' + prettyDate(b.tarikh), 118, y2); y2 += 7;
+    doc.text('Masa     : ' + timeRange(b), 118, y2); y2 += 7;
+    doc.text('Status   : ' + statusLabel(b.status), 118, y2); y2 += 7;
+    doc.text('Diterima : ' + fmtTs(b.createdAt), 118, y2);
+
+    // senarai servis
+    var list = getList(b);
+    var ys = 98;
+    doc.setFontSize(8.5); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('SENARAI SERVIS', 14, ys); ys += 5;
+    doc.setFontSize(11); doc.setTextColor(DARK[0], DARK[1], DARK[2]);
+    list.forEach(function (s, i) {
+      doc.text((i + 1) + '. ' + s.nama, 14, ys);
+      doc.text('RM ' + s.harga, 196, ys, { align: 'right' });
+      ys += 7;
+    });
+
+    // Kotak jumlah
+    var yTotal = ys + 4;
+    doc.setFillColor(42, 43, 47); doc.roundedRect(14, yTotal, 182, 19, 3, 3, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(12);
+    doc.text('JUMLAH BAYARAN', 22, yTotal + 13);
+    doc.setFontSize(19);
+    doc.text('RM ' + getTotal(b), 188, yTotal + 13.5, { align: 'right' });
+
+    var yNote = yTotal + 32;
+    doc.setFontSize(8.5); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('Resit ini dijana secara automatik oleh sistem tempahan HOUS Barbershop pada ' + fmtTs(Date.now()) + '.', 14, yNote);
+    doc.text('Sila simpan resit ini sebagai bukti tempahan. Status: ' + statusLabel(b.status) + '.', 14, yNote + 6);
+
+    doc.setDrawColor(42, 43, 47); doc.setLineWidth(0.5); doc.line(14, 262, 196, 262);
+    doc.setTextColor(DARK[0], DARK[1], DARK[2]); doc.setFontSize(11);
+    doc.text('Terima kasih kerana memilih HOUS Barbershop!', 14, 271);
+    doc.setFontSize(8.5); doc.setTextColor(GREY[0], GREY[1], GREY[2]);
+    doc.text('Tempahan & Pertanyaan: 013-987 1345 (WhatsApp)', 14, 277);
+
+    doc.save('Resit-' + (b.refCode || 'tempahan') + '.pdf');
+  }
+
+  /* ============ EXPORT ============ */
+  var EXPORT_HEAD = ['No. Rujukan','Tarikh','Masa Mula','Masa Tamat / Tempoh','Nama','Telefon','WhatsApp','Email','Senarai Servis','Jumlah (RM)','Status','Diterima Pada'];
+  function exportRows() {
+    return sorted().map(function (b) {
+      var list = getList(b);
+      var svcStr = list.map(function (s) { return s.nama + ' (RM ' + s.harga + ')'; }).join(' | ');
+      return [
+        b.refCode || '', b.tarikh || '', b.masa || '', timeRange(b), b.nama || '', b.telefon || '', b.whatsapp || '', b.email || '',
+        svcStr, getTotal(b), statusLabel(b.status), fmtTs(b.createdAt)
+      ];
+    });
+  }
+  function exportExcel() {
+    if (!DATA.length) { alert('Tiada data untuk dieksport.'); return; }
+    var rows = exportRows();
+    if (window.XLSX) {
+      var ws = XLSX.utils.aoa_to_sheet([EXPORT_HEAD].concat(rows));
+      ws['!cols'] = [{ wch: 12 },{ wch: 20 },{ wch: 10 },{ wch: 22 },{ wch: 22 },{ wch: 14 },{ wch: 14 },{ wch: 26 },{ wch: 40 },{ wch: 12 },{ wch: 12 },{ wch: 18 }];
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Tempahan');
+      XLSX.writeFile(wb, 'HOUS-Tempahan-' + toDateStr(new Date()) + '.xlsx');
+    } else {
+      downloadCSV(EXPORT_HEAD, rows);
+    }
+  }
+  function downloadCSV(head, rows) {
+    var csv = '\uFEFF' + [head].concat(rows).map(function (r) {
+      return r.map(function (v) {
+        v = String(v == null ? '' : v);
+        return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }).join(',');
+    }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'HOUS-Tempahan-' + toDateStr(new Date()) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function exportCsv() {
+    if (!DATA.length) { alert('Tiada data untuk dieksport.'); return; }
+    downloadCSV(EXPORT_HEAD, exportRows());
+  }
+  $('btnExcel').addEventListener('click', exportExcel);
+  $('btnCsv').addEventListener('click', exportCsv);
+
+  /* ============ PEMBERSIHAN SLOT YATIM ============ */
+  function cleanupOrphanSlots() {
+    if (!db) { alert('Firebase belum disambungkan.'); return; }
+    if (!confirm('Bersihkan slot yang tidak lagi mempunyai tempahan aktif? Slot milik booking aktif akan dikekalkan.')) return;
+
+    Promise.all([
+      db.ref('bookings').once('value'),
+      db.ref('slots').once('value')
+    ]).then(function (snaps) {
+      var bookings = snaps[0].val() || {};
+      var slotsByDate = snaps[1].val() || {};
+      var activeRefs = {};
+
+      Object.keys(bookings).forEach(function (key) {
+        var booking = bookings[key];
+        if (!booking || typeof booking !== 'object') return;
+        if (normalizeStatus(booking.status) === 'REJECTED') return;
+        if (!booking.refCode) {
+          throw new Error('Ada booking aktif tanpa nombor rujukan. Pembersihan dihentikan untuk keselamatan.');
+        }
+        activeRefs[String(booking.refCode)] = true;
+      });
+
+      var updates = {};
+      var removed = 0;
+      Object.keys(slotsByDate).forEach(function (date) {
+        var daySlots = slotsByDate[date];
+        if (!daySlots || typeof daySlots !== 'object') return;
+        Object.keys(daySlots).forEach(function (slotKey) {
+          var owner = daySlots[slotKey];
+          // Format slot semasa ialah string refCode. Nilai bukan-string
+          // dibiarkan tanpa perubahan kerana pemiliknya tidak dapat disahkan.
+          if (typeof owner === 'string' && !activeRefs[owner]) {
+            updates['slots/' + date + '/' + slotKey] = null;
+            removed++;
+          }
+        });
+      });
+
+      if (!removed) {
+        alert('Tiada slot yatim ditemui. Semua slot yang mempunyai nombor rujukan aktif dikekalkan.');
+        return;
+      }
+      return db.ref().update(updates).then(function () {
+        alert(removed + ' slot yatim berjaya dibersihkan. Tempahan aktif tidak diubah.');
+      });
+    }).catch(function (err) {
+      alert('Pembersihan slot gagal: ' + err.message);
+    });
+  }
+  $('btnCleanSlots').addEventListener('click', cleanupOrphanSlots);
+
+  /* ============ TABS & SEARCH ============ */
+  $('tabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    document.querySelectorAll('#tabs .tab').forEach(function (x) { x.classList.remove('active'); });
+    t.classList.add('active');
+    filter = t.getAttribute('data-f');
+    render();
+  });
+  $('search').addEventListener('input', function () {
+    query = this.value.trim().toLowerCase();
+    render();
+  });
+
+  /* ============ INIT ============ */
+  try { initCharts(); } catch (e) { console.warn('Carta gagal:', e); }
+  $('year').textContent = new Date().getFullYear();
+  pinInput.focus();
+})();
+</script>
+
+<!-- ===== GAMBAR (disimpan di sini supaya kod di atas kekal pendek) ===== -->
+<script>
+(function(){
+  var IMG = {
+    logo: "data:image/png;base64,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",
+    icon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAABnUlEQVR42qWVu0oDURCGv3PBKyiKloKlYBMfQF/AwhfwIQRBwScQLOx8AsEyjaCthXUwrZ2kUogoKEnYs2PhJnvJ7G6iU2yxM2fm/+efOccxjRk8ptxt8diK40uZRCNzmQAhRgCPQQqHHcI1J2wyywdfWnU44JTtkuoOuEcQhC5naWmbSbDDOS1aXLCLUbgGAn0GrLCV0vCZgG8iDA0aHLJBNEbE4ABB6OWhpzA9QkSkccwlypzyitNWaqE071+mJ5Cav0anYHITR66JLqeL6AkkI1ivUD0C+nUIUuc6lwQsAkgSLjQASyhHYEbfZY5KJSyYTkEISiPTTZywiVPLKBOLL1VNjLF02CcUtjFwxV7hbymFPm2l7medjNlJmylsoyNkYisp/CaIiXMJTHJbjSGwk+pd1kRbH6L44r+tc4wQETAs1PVApyAYZoEu7RSjn4LCPK/cccsDb5jhRHgVaqTcyIZjXnhP8IlOISbC41lVMT0lr0FcfqFY5oBnbgpTMGy41I1yhyZNHhmUqFB518Mai8qLOaV5XM0UFuwHfRJ0ZxWzrMoAAAAASUVORK5CYII="
+  };
+  document.getElementById('imgGate').src = IMG.logo;
+  document.getElementById('imgLogo').src = IMG.logo;
+  document.getElementById('fav').href = IMG.icon;
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f944f7c5c9254f24bf21238b9ff42177","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f944f7c5c9254f24bf21238b9ff42177","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
