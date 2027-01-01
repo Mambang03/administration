@@ -10,10 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <!-- Pustaka carta & export -->
+  <!-- Pustaka carta, export & QR Loyalty -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
     :root{
       --bg:#ffffff; --bg-2:#f1f1f2; --card:#f6f6f7; --card-2:#ffffff;
@@ -34,7 +36,12 @@
     .gate-card h1{font-family:'Bebas Neue',sans-serif;font-size:2.3rem;letter-spacing:.12em;margin-top:6px}
     .gate-card h1 span{color:var(--gold)}
     .gate-card p{color:var(--muted);font-size:.84rem;margin:6px 0 22px}
-    .gate-card input{width:100%;background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:14px;color:var(--ink);font:inherit;font-size:1.15rem;text-align:center;letter-spacing:.45em;outline:none}
+    .gate-card input{width:100%;background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:13px 14px;color:var(--ink);font:inherit;font-size:.9rem;text-align:left;letter-spacing:0;outline:none;margin-bottom:10px}
+    .gate-pw-wrap{position:relative;width:100%;margin-bottom:10px}
+    .gate-pw-wrap input{margin-bottom:0;padding-right:46px}
+    .gate-pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:50%;transition:color .18s,background .18s}
+    .gate-pw-toggle:hover{color:var(--ink);background:rgba(0,0,0,.06)}
+    .gate-pw-toggle svg{width:18px;height:18px;display:block}
     .gate-card input:focus{border-color:var(--gold-2);box-shadow:0 0 0 3px rgba(0,0,0,.1)}
     .gate-card .btn{width:100%;margin-top:14px}
     .gate-err{color:var(--red);font-size:.78rem;min-height:1.3em;margin-top:12px}
@@ -134,24 +141,92 @@ main{padding:26px 0 64px}
     .empty .big{font-size:2.8rem;margin-bottom:10px}
     .table-hint{color:var(--muted);font-size:.7rem;margin-top:12px;text-align:center}
 
-footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
+    footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}
+
+/* ====== NAVIGASI MODUL ADMIN ====== */
+    .admin-module-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:14px;border-bottom:1px solid var(--line-2)}
+    .mod-tab{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;transition:.2s}
+    .mod-tab:hover{border-color:var(--gold-2);transform:translateY(-1px)}
+    .mod-tab.active{background:linear-gradient(135deg,#18181b,#3a3c42);color:#fff;border-color:transparent;box-shadow:0 10px 22px -10px rgba(0,0,0,.35)}
+    .mod-badge{font-size:.68rem;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.08);color:inherit}
+    .mod-tab.active .mod-badge{background:rgba(255,255,255,.18);color:#fff}
+
+/* ====== MODUL KAD KESETIAAN & IMBAS QR ====== */
+    .loyalty-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+    @media(max-width:720px){.loyalty-stats{grid-template-columns:1fr}}
+    .l-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px;min-width:0;max-width:100%}
+    .l-grid > *{min-width:0;max-width:100%}
+    .l-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+    .l-head h2{font-family:'Bebas Neue',sans-serif;font-size:1.45rem;letter-spacing:.08em}
+    .l-sub{color:var(--muted);font-size:.76rem}
+    .scan-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .scan-manual-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .scan-manual-row input{flex:1 1 220px;background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:.84rem;color:var(--ink);outline:none}
+    .scan-manual-row input:focus{border-color:var(--gold-2)}
+    .scan-video-box{margin-top:14px;text-align:center;background:#111;border-radius:14px;padding:14px}
+    .scan-video-box video{width:100%;max-width:420px;border-radius:10px;background:#000;display:block;margin:0 auto}
+    .scan-video-msg{color:#d4d4d8;font-size:.78rem;margin-top:8px}
+    .scan-result-card{display:none;margin-top:14px;background:var(--card-2);border:2px solid var(--ink);border-radius:14px;padding:18px;text-align:center}
+    .scan-result-card.show{display:block}
+    .scan-res-name{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;letter-spacing:.06em;line-height:1.1}
+    .scan-res-meta{color:var(--muted);font-size:.82rem;margin:6px 0 14px}
+    .scan-res-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+    .l-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;transition:.18s}
+    .l-btn:hover:not(:disabled){border-color:var(--ink);transform:translateY(-1px)}
+    .l-btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+    .l-btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+    .l-btn.primary:hover:not(:disabled){background:#2f3137}
+    .l-btn.success{background:var(--green);border-color:var(--green);color:#fff}
+    .l-btn.success:hover:not(:disabled){background:#168246}
+    .l-grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
+    @media(max-width:920px){.l-grid{grid-template-columns:1fr}}
+    .l-card-scene{perspective:1400px;width:100%;max-width:min(390px,100%);margin:0 auto 14px}
+    .l-card-flip{position:relative;aspect-ratio:1.6/1;min-height:205px;transform-style:preserve-3d;transition:transform .65s cubic-bezier(.22,1,.36,1);cursor:pointer}
+    .l-card-flip.flipped{transform:rotateY(180deg)}
+    .l-card-face{position:absolute;inset:0;border-radius:16px;padding:18px 20px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+    .l-card-front{background:radial-gradient(120% 90% at 85% 0%,#2d2d30 0%,#141416 58%,#09090b 100%);color:#fff;box-shadow:0 18px 34px -18px rgba(0,0,0,.55)}
+    .l-card-back{background:#fff;border:1px solid var(--ink);color:var(--ink);transform:rotateY(180deg)}
+    .l-stamps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0}
+    .l-slot{aspect-ratio:1;border-radius:50%;border:1px solid var(--line);background:var(--bg-2);display:grid;place-items:center;font-size:.7rem;font-weight:700;color:var(--muted)}
+    .l-slot.filled{background:var(--ink);border-color:var(--ink);color:#fff}
+    .l-bar{height:5px;background:var(--bg-2);border-radius:999px;overflow:hidden}
+    .l-bar b{display:block;height:100%;background:var(--ink);transition:width .35s ease}
+    .l-qr-row{display:flex;align-items:center;gap:14px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);flex-wrap:wrap}
+    .l-qr-box{width:96px;height:96px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;flex:none}
+    .l-qr-box svg{width:100%;height:100%;display:block}
+    .l-table-wrap{overflow:auto;border:1px solid var(--line-2);border-radius:12px;background:var(--card-2)}
+    .l-table-wrap table{min-width:520px}
+    .l-table-wrap tr.l-row{cursor:pointer}
+    .l-table-wrap tr.l-row.sel{background:rgba(42,43,47,.08)}
+    .l-settings-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+    .l-fld{display:flex;flex-direction:column;gap:4px;font-size:.74rem;color:var(--muted)}
+    .l-fld input{background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:.84rem;color:var(--ink);min-width:140px}
+    .admin-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:#141416;color:#fff;padding:11px 20px;border-radius:999px;font-size:.8rem;font-weight:500;opacity:0;pointer-events:none;transition:.24s ease;z-index:200;box-shadow:0 14px 30px rgba(0,0,0,.28)}
+    .admin-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   </style>
 </head>
 <body>
 <div class="barber-strip"></div>
 
-<!-- ====== PINTU PIN ====== -->
+<!-- ====== PINTU LOG MASUK ADMIN (FIREBASE AUTH) ====== -->
 <div class="gate" id="gate">
-  <div class="gate-card" id="gateCard">
+  <form class="gate-card" id="gateCard" autocomplete="on">
     <img class="gate-logo" id="imgGate" alt="HOUS Men Salon & Collective Studio" height="64">
     <h1>ADMIN <span>LOGIN</span></h1>
-    <p>Papan Pemuka Pentadbiran — masukkan PIN untuk akses</p>
-    <input type="password" id="pinInput" placeholder="••••" inputmode="numeric" autocomplete="off">
-    <button class="btn" id="pinBtn">Masuk Dashboard</button>
+    <p>Log masuk menggunakan akaun pentadbir HOUS (Firebase Auth)</p>
+    <input type="email" id="adminEmailInput" placeholder="E-mel Admin" autocomplete="username" required>
+    <div class="gate-pw-wrap">
+      <input type="password" id="adminPassInput" placeholder="Kata Laluan" autocomplete="current-password" required>
+      <button type="button" class="gate-pw-toggle" id="toggleAdminPw" aria-label="Lihat kata laluan" aria-pressed="false">
+        <svg class="ico-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="ico-eye-off" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.4 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.6 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+      </button>
+    </div>
+    <button class="btn" id="pinBtn" type="submit">Masuk Dashboard</button>
     <p class="gate-err" id="gateErr"></p>
-    <p class="gate-hint">PIN lalai: 1234 — tukar dalam skrip (cari ADMIN_PIN)</p>
-  </div>
+    <p class="gate-hint">Akses dilindungi oleh Firebase Authentication</p>
+  </form>
 </div>
 
 <!-- ====== APLIKASI ====== -->
@@ -173,6 +248,18 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     <div class="banner" id="dbBanner"></div>
 
 <h1 class="page-title">PAPAN PEMUKA <span>PENTADBIRAN</span></h1>
+
+    <!-- Penukar Modul Admin: Tempahan vs Kad Kesetiaan & Imbas QR -->
+    <div class="admin-module-tabs" role="tablist" aria-label="Modul Pentadbiran">
+      <button type="button" class="mod-tab active" data-admin-mod="bookings" role="tab" aria-selected="true">
+        📋 Tempahan &amp; Jualan <span class="mod-badge" id="modCountBookings">0</span>
+      </button>
+      <button type="button" class="mod-tab" data-admin-mod="loyalty" role="tab" aria-selected="false">
+        💳 Kad Kesetiaan &amp; Imbas QR <span class="mod-badge" id="modCountLoyalty">0</span>
+      </button>
+    </div>
+
+    <div id="sectionBookings">
 
 <!-- Statistik -->
     <div class="stats">
@@ -265,7 +352,172 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
       </div>
     </div>
     <p class="table-hint">💡 Tindakan: 💬 WhatsApp terus ke pelanggan  ·  ⬇ Resit PDF  ·  ✕ Padam. Status boleh ditukar terus dalam lajur STATUS.</p>
+    </div><!-- /#sectionBookings -->
+
+    <!-- ====== MODUL KAD KESETIAAN & IMBAS QR (ADMIN SAHAJA) ====== -->
+    <div id="sectionLoyalty" hidden>
+      <!-- Statistik Kesetiaan -->
+      <div class="loyalty-stats">
+        <div class="stat">
+          <div class="ico">💳</div>
+          <div class="lbl">JUMLAH AHLI KESETIAAN</div>
+          <div class="val" id="lStatTotal">0</div>
+          <div class="sub">akaun ahli &amp; walk-in</div>
+        </div>
+        <div class="stat">
+          <div class="ico">🔥</div>
+          <div class="lbl">HAMPIR GANJARAN</div>
+          <div class="val gold" id="lStatClose">0</div>
+          <div class="sub">baki 2 cop atau kurang</div>
+        </div>
+        <div class="stat">
+          <div class="ico">🎁</div>
+          <div class="lbl">GANJARAN DITEBUS</div>
+          <div class="val" id="lStatRedeemed">0</div>
+          <div class="sub">jumlah kad ditebus</div>
+        </div>
+      </div>
+
+      <!-- Panel Imbas QR Pelanggan -->
+      <section class="l-panel">
+        <div class="l-head">
+          <div>
+            <h2>IMBAS KOD QR PELANGGAN</h2>
+            <p class="l-sub">Imbas kod QR pada kad ahli pelanggan di kaunter untuk terus menambah +1 cop kesetiaan ke akaun mereka.</p>
+          </div>
+          <div class="scan-controls">
+            <button type="button" class="l-btn primary" id="btnScanToggle">📷 Mulakan Imbasan Kamera</button>
+          </div>
+        </div>
+
+        <div class="scan-manual-row">
+          <input type="text" id="manualQrInput" placeholder="Atau cari manual: ID kad (cth. HOUS-A1B2C3), nama atau e-mel ahli…">
+          <button type="button" class="l-btn" id="btnManualLookup">Cari Ahli</button>
+        </div>
+
+        <div class="scan-video-box" id="scannerBox" style="display:none;">
+          <video id="scanVideo" autoplay playsinline muted></video>
+          <p class="scan-video-msg" id="scanMsg">Halakan kamera ke kod QR kad kesetiaan pelanggan.</p>
+        </div>
+
+        <div class="scan-result-card" id="scanResult">
+          <div class="scan-res-name" id="scanName">—</div>
+          <p class="scan-res-meta" id="scanPoints">—</p>
+          <div class="scan-res-actions">
+            <button type="button" class="l-btn success" id="btnScanStamp">✓ Tambah +1 Stamp</button>
+            <button type="button" class="l-btn primary" id="btnScanRedeem" style="display:none;">🎁 Tandakan Ditebus</button>
+            <button type="button" class="l-btn" id="btnScanClose">Tutup</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ruang Kerja 2 Lajur: Kad 3D + Senarai Ahli -->
+      <div class="l-grid">
+        <section class="l-panel" style="margin-bottom:0;">
+          <div class="l-head">
+            <div>
+              <h2>KAD AHLI TERPILIH</h2>
+              <p class="l-sub">Klik kad untuk pusing &amp; urus cop pelanggan</p>
+            </div>
+            <span class="badge st-APPROVED" id="lCardBadge">AKTIF</span>
+          </div>
+
+          <div class="l-card-scene">
+            <div class="l-card-flip" id="lFlipCard" role="button" tabindex="0" aria-label="Pusing kad kesetiaan">
+              <div class="l-card-face l-card-front">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:.12em;">HŌUS</span>
+                  <span style="font-size:.62rem;letter-spacing:.12em;color:#d4d4d8;" id="lCardTier">HOUS CLUB</span>
+                </div>
+                <div>
+                  <div style="font-size:.6rem;letter-spacing:.14em;color:#a1a1aa;text-transform:uppercase;">Pemegang Kad</div>
+                  <div style="font-size:1.18rem;font-weight:600;margin-top:2px;" id="lMemberName">Pilih Pelanggan</div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-end;font-size:.68rem;color:#d4d4d8;">
+                  <span id="lMemberId">HOUS-000000</span>
+                  <span id="lCardRewardLine">8 cop · Free Cut</span>
+                </div>
+              </div>
+              <div class="l-card-face l-card-back">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:.76rem;" id="lBackName">—</strong>
+                  <span style="font-size:.68rem;color:var(--muted);" id="lBackId">—</span>
+                </div>
+                <div class="l-stamps" id="lStampGrid"></div>
+                <div>
+                  <div class="l-bar"><b id="lProgressFill" style="width:0%"></b></div>
+                  <div style="font-size:.7rem;color:var(--muted);margin-top:6px;" id="lProgressLabel">Pilih pelanggan daripada senarai.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="scan-res-actions" style="margin-bottom:4px;">
+            <button type="button" class="l-btn" id="lBtnFlip">Pusing Kad ↻</button>
+            <button type="button" class="l-btn success" id="lBtnAdd">+1 Stamp</button>
+            <button type="button" class="l-btn" id="lBtnRemove">-1 Stamp</button>
+            <button type="button" class="l-btn primary" id="lBtnRedeem">Tebus Ganjaran</button>
+            <button type="button" class="l-btn" id="lBtnReset">Reset Cop</button>
+          </div>
+
+          <div class="l-qr-row">
+            <div class="l-qr-box" id="lQrCode"></div>
+            <div style="flex:1;min-width:140px;">
+              <strong style="font-size:.76rem;display:block;margin-bottom:3px;">Kod QR Pelanggan</strong>
+              <p class="l-sub" style="margin-bottom:8px;">Pelanggan juga boleh tunjuk QR ini terus daripada halaman My Account mereka.</p>
+              <button type="button" class="l-btn" id="lBtnDownloadQr">⬇ Muat Turun QR</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="l-panel" style="margin-bottom:0;">
+          <div class="l-head">
+            <div>
+              <h2>SENARAI AHLI KESETIAAN</h2>
+              <p class="l-sub">Disegerakkan secara langsung dengan pangkalan data ahli HOUS (`members/`)</p>
+            </div>
+            <button type="button" class="l-btn" id="lBtnCsv">⬇ Eksport CSV</button>
+          </div>
+
+          <div class="scan-manual-row" style="margin-top:0;margin-bottom:12px;">
+            <input type="text" id="lNewName" placeholder="Tambah pelanggan walk-in (nama)…">
+            <button type="button" class="l-btn primary" id="lBtnAddCustomer">+ Tambah Ahli</button>
+          </div>
+
+          <div class="l-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>PELANGGAN</th>
+                  <th>ID KAD</th>
+                  <th>COP</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="lDashBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tetapan Ganjaran -->
+      <section class="l-panel" style="margin-top:18px;">
+        <div class="l-head">
+          <div>
+            <h2>TETAPAN KAD KESETIAAN</h2>
+            <p class="l-sub">Ubah jumlah cop dan nama ganjaran untuk semua kad ahli.</p>
+          </div>
+        </div>
+        <div class="l-settings-row">
+          <label class="l-fld">Cop Per Ganjaran<input type="number" id="lInpGoal" min="1" max="30" value="8"></label>
+          <label class="l-fld" style="flex:1;min-width:200px;">Nama Ganjaran<input type="text" id="lInpReward" value="Free Premium Haircut"></label>
+          <button type="button" class="l-btn primary" id="lBtnSaveSettings">Simpan Tetapan</button>
+        </div>
+      </section>
+    </div><!-- /#sectionLoyalty -->
   </main>
+
+  <div class="admin-toast" id="adminToast" aria-live="polite"></div>
 
 <footer>
     <div class="container foot">
@@ -277,13 +529,15 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
 
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <script>
 (function () {
   'use strict';
 
-  var ADMIN_PIN = '1234';
+  // Senarai e-mel admin yang dibenarkan (digabungkan dengan Firebase Auth & Firebase Rules).
+  var ALLOWED_ADMIN_EMAILS = ['housglobalwork@gmail.com'];
   var OWNER_WA = '60139871345';
 
   var firebaseConfig = {
@@ -400,42 +654,137 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   var query = '';
   var selectedMonth = toDateStr(new Date()).slice(0, 7);
   var salesChart = null, svcChart = null;
-  var PALETTE = ['#2a2b2f','#6b6e75','#9a9ca2','#c4c6cb','#4a4c52','#85888f','#b3b5ba','#1e9e57','#d93636','#b7791f'];
+  var PALETTE = [
+    '#E84E0F', // 1. Signature Orange (paling kerap)
+    '#2563EB', // 2. Cobalt Blue
+    '#16A34A', // 3. Emerald Green
+    '#D97706', // 4. Amber Gold
+    '#7C3AED', // 5. Violet
+    '#0891B2', // 6. Teal Cyan
+    '#DC2626', // 7. Crimson Red
+    '#DB2777', // 8. Rose Magenta
+    '#4F46E5', // 9. Indigo
+    '#65A30D', // 10. Olive Lime
+    '#0F766E', // 11. Deep Pine
+    '#9333EA'  // 12. Purple
+  ];
 
-  /* ============ PIN GATE ============ */
-  var gate = $('gate'), pinInput = $('pinInput');
-  function tryUnlock() {
-    if (pinInput.value === ADMIN_PIN) {
-      sessionStorage.setItem('hous_admin_ok', '1');
-      unlock();
-    } else {
-      $('gateErr').textContent = 'PIN salah. Sila cuba lagi.';
-      var card = $('gateCard');
-      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-      pinInput.value = ''; pinInput.focus();
-    }
+  /* ============ FIREBASE ADMIN AUTH GATE ============ */
+  var gate = $('gate');
+  var emailInput = $('adminEmailInput');
+  var passInput = $('adminPassInput');
+  var toggleAdminPw = $('toggleAdminPw');
+  if (toggleAdminPw && passInput) {
+    toggleAdminPw.addEventListener('click', function () {
+      var showing = passInput.type === 'text';
+      passInput.type = showing ? 'password' : 'text';
+      toggleAdminPw.setAttribute('aria-pressed', String(!showing));
+      toggleAdminPw.setAttribute('aria-label', showing ? 'Lihat kata laluan' : 'Sembunyikan kata laluan');
+      var eye = toggleAdminPw.querySelector('.ico-eye');
+      var eyeOff = toggleAdminPw.querySelector('.ico-eye-off');
+      if (eye) eye.style.display = showing ? 'block' : 'none';
+      if (eyeOff) eyeOff.style.display = showing ? 'none' : 'block';
+    });
   }
+  var housAdminAuth = null;
+  var housAdminDb = null;
+  var firebaseStarted = false;
+
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    housAdminAuth = firebase.auth();
+    housAdminDb = firebase.database();
+  } catch (e) {
+    $('gateErr').textContent = 'Firebase gagal dimulakan: ' + e.message;
+  }
+
+  function isAllowedAdmin(user) {
+    if (!user) return false;
+    if (!ALLOWED_ADMIN_EMAILS.length) return true;
+    var em = String(user.email || '').trim().toLowerCase();
+    return ALLOWED_ADMIN_EMAILS.some(function (a) { return String(a).trim().toLowerCase() === em; });
+  }
+
+  function shakeGate(msg) {
+    $('gateErr').textContent = msg;
+    var card = $('gateCard');
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+  }
+
   function unlock() {
     gate.style.display = 'none';
     $('app').hidden = false;
-    startFirebase();
+    if (!firebaseStarted) {
+      firebaseStarted = true;
+      startFirebase();
+    }
   }
-  $('pinBtn').addEventListener('click', tryUnlock);
-  pinInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryUnlock(); });
-  $('logoutBtn').addEventListener('click', function () {
-    sessionStorage.removeItem('hous_admin_ok');
-    location.reload();
-  });
-  if (sessionStorage.getItem('hous_admin_ok') === '1') unlock();
 
-  /* ============ FIREBASE ============ */
-  var housAdminDb = null;
+  function lockGate() {
+    $('app').hidden = true;
+    gate.style.display = '';
+    if (emailInput) emailInput.focus();
+  }
+
+  $('gateCard').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var em = (emailInput.value || '').trim();
+    var pw = passInput.value || '';
+    if (!em || !pw) {
+      shakeGate('Sila masukkan e-mel dan kata laluan admin.');
+      return;
+    }
+    if (!housAdminAuth) {
+      shakeGate('Firebase Auth tidak tersedia.');
+      return;
+    }
+    $('gateErr').textContent = '';
+    $('pinBtn').disabled = true;
+    $('pinBtn').textContent = 'Mengesahkan…';
+    housAdminAuth.signInWithEmailAndPassword(em, pw)
+      .then(function (cred) {
+        if (!isAllowedAdmin(cred.user)) {
+          return housAdminAuth.signOut().then(function () {
+            shakeGate('Akaun ini tidak mempunyai kebenaran pentadbir.');
+          });
+        }
+        passInput.value = '';
+      })
+      .catch(function (err) {
+        shakeGate('Log masuk gagal: ' + (err && err.message ? err.message : 'Sila semak e-mel dan kata laluan.'));
+      })
+      .finally(function () {
+        $('pinBtn').disabled = false;
+        $('pinBtn').textContent = 'Masuk Dashboard';
+      });
+  });
+
+  $('logoutBtn').addEventListener('click', function () {
+    if (housAdminAuth) {
+      housAdminAuth.signOut().then(function () { location.reload(); });
+    } else {
+      location.reload();
+    }
+  });
+
+  if (housAdminAuth) {
+    housAdminAuth.onAuthStateChanged(function (user) {
+      if (user && isAllowedAdmin(user)) {
+        unlock();
+      } else {
+        if (user && !isAllowedAdmin(user)) {
+          housAdminAuth.signOut();
+          shakeGate('Akaun ini tidak dibenarkan mengakses dashboard pentadbir.');
+        }
+        lockGate();
+      }
+    });
+  }
+
+  /* ============ FIREBASE DATA ============ */
   function startFirebase() {
-    try {
-      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-      housAdminDb = firebase.database();
-    } catch (e) {
-      showBanner('Firebase gagal dimulakan: ' + e.message);
+    if (!housAdminDb) {
+      showBanner('Firebase database belum disambungkan.');
       return;
     }
     housAdminDb.ref('bookings').on('value', function (snap) {
@@ -453,6 +802,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
       $('liveDot').style.background = 'var(--red)';
       $('liveDot').style.animation = 'none';
     });
+    startLoyaltySync();
   }
   function showBanner(msg) {
     var b = $('dbBanner');
@@ -499,7 +849,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     svcChart = new Chart($('svcChart'), {
       type: 'doughnut',
       plugins: [centerTotal],
-      data: { labels: [], datasets: [{ data: [], backgroundColor: PALETTE, borderColor: '#f6f6f7', borderWidth: 3, hoverOffset: 7 }] },
+      data: { labels: [], datasets: [{ data: [], backgroundColor: PALETTE, borderColor: '#ffffff', borderWidth: 2.5, hoverOffset: 9 }] },
       options: {
         responsive: true, maintainAspectRatio: false, cutout: '62%',
         plugins: {
@@ -603,6 +953,7 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     $('stTotal').textContent = total;
     $('stPending').textContent = pend;
     $('stApproved').textContent = appr;
+    if ($('modCountBookings')) $('modCountBookings').textContent = total;
     $('cAll').textContent = '(' + total + ')';
     $('cPending').textContent = '(' + pend + ')';
     $('cApproved').textContent = '(' + appr + ')';
@@ -983,10 +1334,439 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
     render();
   });
 
+  /* ============ MODUL KAD KESETIAAN & IMBAS QR (ADMIN) ============ */
+  var loyaltyMembers = [];
+  var loyaltySettings = { goal: 8, reward: 'Free Premium Haircut' };
+  var selectedMemberUid = null;
+  var scannedMemberUid = null;
+  var scanStream = null;
+  var scanTimer = null;
+  var lastScannedRaw = '';
+  var lastScannedTime = 0;
+  var toastTimer = null;
+
+  function showToast(msg) {
+    var t = $('adminToast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  function formatCardId(uid) {
+    var clean = String(uid || 'MEMBER').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    return 'HOUS-' + clean.slice(-6).padStart(6, '0');
+  }
+
+  function getSelectedMember() {
+    return loyaltyMembers.find(function (m) { return m.uid === selectedMemberUid; }) || null;
+  }
+
+  function switchAdminModule(mod) {
+    var isLoyalty = mod === 'loyalty';
+    $('sectionBookings').hidden = isLoyalty;
+    $('sectionLoyalty').hidden = !isLoyalty;
+    document.querySelectorAll('.mod-tab').forEach(function (b) {
+      var on = b.getAttribute('data-admin-mod') === mod;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    if (!isLoyalty) stopScanner();
+    else renderLoyaltyAll();
+  }
+
+  document.querySelectorAll('.mod-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      switchAdminModule(btn.getAttribute('data-admin-mod'));
+    });
+  });
+
+  function startLoyaltySync() {
+    if (!housAdminDb) return;
+    housAdminDb.ref('loyaltySettings').on('value', function (snap) {
+      var val = snap.val();
+      if (val && typeof val === 'object') {
+        loyaltySettings.goal = Math.max(1, Number(val.goal) || 8);
+        loyaltySettings.reward = val.reward || 'Free Premium Haircut';
+        if ($('lInpGoal') && document.activeElement !== $('lInpGoal')) $('lInpGoal').value = loyaltySettings.goal;
+        if ($('lInpReward') && document.activeElement !== $('lInpReward')) $('lInpReward').value = loyaltySettings.reward;
+        renderLoyaltyAll();
+      }
+    }, function () {});
+
+    housAdminDb.ref('members').on('value', function (snap) {
+      var val = snap.val() || {};
+      loyaltyMembers = Object.keys(val).map(function (uid) {
+        var m = val[uid] || {};
+        return {
+          uid: uid,
+          cardId: m.cardId || formatCardId(uid),
+          name: m.name || m.email || 'Ahli HOUS',
+          email: m.email || '',
+          phone: m.phone || '',
+          plan: m.plan || '',
+          status: m.status || 'NOT ACTIVE',
+          stamps: Math.max(0, Number(m.stamps) || 0),
+          redeemed: Boolean(m.redeemed),
+          redeemedCount: Number(m.redeemedCount) || (m.redeemed ? 1 : 0)
+        };
+      }).sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      });
+
+      if (!selectedMemberUid || !loyaltyMembers.some(function (m) { return m.uid === selectedMemberUid; })) {
+        selectedMemberUid = loyaltyMembers.length ? loyaltyMembers[0].uid : null;
+      }
+      renderLoyaltyAll();
+    }, function (err) {
+      console.warn('Loyalty members read error:', err);
+    });
+  }
+
+  function updateMemberStamps(member, delta) {
+    if (!member || !housAdminDb) return;
+    var nextStamps = Math.max(0, (Number(member.stamps) || 0) + delta);
+    var updates = {
+      stamps: nextStamps,
+      redeemed: false,
+      lastStampAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    housAdminDb.ref('members/' + member.uid).update(updates)
+      .then(function () {
+        showToast(member.name + ': ' + nextStamps + '/' + loyaltySettings.goal + ' cop' + (nextStamps >= loyaltySettings.goal ? ' — Ganjaran sedia ditebus!' : ''));
+        if (scannedMemberUid === member.uid) {
+          member.stamps = nextStamps;
+          member.redeemed = false;
+          showScanResult(member, member.cardId);
+        }
+      })
+      .catch(function (err) { alert('Gagal kemas kini cop: ' + err.message); });
+  }
+
+  function redeemMemberReward(member) {
+    if (!member || !housAdminDb) return;
+    if (member.stamps < loyaltySettings.goal) {
+      showToast('Cop belum mencukupi (' + member.stamps + '/' + loyaltySettings.goal + ')');
+      return;
+    }
+    var nextRedeemedCount = (Number(member.redeemedCount) || 0) + 1;
+    housAdminDb.ref('members/' + member.uid).update({
+      stamps: 0,
+      redeemed: true,
+      redeemedCount: nextRedeemedCount,
+      lastRedeemedAt: firebase.database.ServerValue.TIMESTAMP
+    }).then(function () {
+      showToast('Ganjaran ditebus untuk ' + member.name + '! Cop diset semula ke 0.');
+      if (scannedMemberUid === member.uid) {
+        member.stamps = 0;
+        member.redeemed = true;
+        showScanResult(member, member.cardId);
+      }
+    }).catch(function (err) { alert('Gagal menebus ganjaran: ' + err.message); });
+  }
+
+  function renderLoyaltyCardPreview(m) {
+    var goal = loyaltySettings.goal;
+    if (!m) {
+      $('lMemberName').textContent = 'Tiada Ahli Dipilih';
+      $('lMemberId').textContent = 'HOUS-000000';
+      $('lBackName').textContent = '—';
+      $('lBackId').textContent = '—';
+      $('lStampGrid').innerHTML = '';
+      $('lProgressFill').style.width = '0%';
+      $('lProgressLabel').textContent = 'Pilih atau tambah pelanggan untuk melihat kad.';
+      $('lQrCode').innerHTML = '';
+      $('lBtnAdd').disabled = true;
+      $('lBtnRemove').disabled = true;
+      $('lBtnRedeem').disabled = true;
+      $('lBtnReset').disabled = true;
+      return;
+    }
+
+    $('lMemberName').textContent = m.name;
+    $('lMemberId').textContent = m.cardId;
+    $('lCardTier').textContent = m.status === 'ACTIVE' ? ('PLAN ' + (m.plan || 'A') + ' · ACTIVE') : 'HOUS CLUB';
+    $('lCardRewardLine').textContent = goal + ' cop · ' + loyaltySettings.reward;
+    $('lBackName').textContent = m.name;
+    $('lBackId').textContent = m.cardId;
+    $('lCardBadge').textContent = m.stamps >= goal ? 'SEDIA TEBUS' : (m.stamps + ' / ' + goal + ' COP');
+
+    var grid = $('lStampGrid');
+    grid.style.gridTemplateColumns = 'repeat(' + Math.min(goal, 8) + ', minmax(0, 1fr))';
+    var dots = '';
+    for (var i = 0; i < goal; i++) {
+      dots += '<span class="l-slot' + (i < m.stamps ? ' filled' : '') + '">' + (i < m.stamps ? '★' : (i + 1)) + '</span>';
+    }
+    grid.innerHTML = dots;
+    $('lProgressFill').style.width = Math.min(100, Math.round((m.stamps / goal) * 100)) + '%';
+    $('lProgressLabel').textContent = m.stamps >= goal
+      ? 'Sasaran dicapai! ' + loyaltySettings.reward + ' sedia ditebus.'
+      : (m.stamps + ' daripada ' + goal + ' cop. Baki ' + (goal - m.stamps) + ' lagi.');
+
+    $('lBtnAdd').disabled = false;
+    $('lBtnRemove').disabled = m.stamps <= 0;
+    $('lBtnRedeem').disabled = m.stamps < goal;
+    $('lBtnReset').disabled = m.stamps <= 0 && !m.redeemed;
+
+    var qrBox = $('lQrCode');
+    qrBox.innerHTML = '';
+    if (typeof window.qrcode === 'function') {
+      try {
+        var qr = window.qrcode(0, 'M');
+        qr.addData('https://www.housmensalon.com/account.html?member=' + encodeURIComponent(m.uid) + '&id=' + encodeURIComponent(m.cardId));
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      } catch (e) {}
+    }
+  }
+
+  function renderLoyaltyAll() {
+    var goal = loyaltySettings.goal;
+    if ($('modCountLoyalty')) $('modCountLoyalty').textContent = loyaltyMembers.length;
+    if ($('lStatTotal')) $('lStatTotal').textContent = loyaltyMembers.length;
+    if ($('lStatClose')) $('lStatClose').textContent = loyaltyMembers.filter(function (m) { return m.stamps >= Math.max(1, goal - 2) && m.stamps < goal; }).length;
+    if ($('lStatRedeemed')) $('lStatRedeemed').textContent = loyaltyMembers.reduce(function (sum, m) { return sum + (Number(m.redeemedCount) || 0); }, 0);
+
+    var body = $('lDashBody');
+    if (body) {
+      body.innerHTML = '';
+      if (!loyaltyMembers.length) {
+        body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:26px;">Tiada ahli berdaftar ditemui dalam Firebase `members/`.</td></tr>';
+      } else {
+        loyaltyMembers.forEach(function (m) {
+          var tr = document.createElement('tr');
+          tr.className = 'l-row' + (m.uid === selectedMemberUid ? ' sel' : '');
+          var stClass = m.stamps >= goal ? 'st-APPROVED' : 'st-PENDING';
+          var stText = m.stamps >= goal ? 'SEDIA TEBUS' : 'AKTIF';
+          tr.innerHTML =
+            '<td><strong>' + esc(m.name) + '</strong><div class="t-sub">' + esc(m.email || m.phone || 'Walk-in') + '</div></td>' +
+            '<td style="font-weight:600;font-size:.78rem;">' + esc(m.cardId) + '</td>' +
+            '<td><strong>' + m.stamps + ' / ' + goal + '</strong></td>' +
+            '<td><span class="badge ' + stClass + '">' + stText + '</span></td>';
+          tr.addEventListener('click', function () {
+            selectedMemberUid = m.uid;
+            renderLoyaltyAll();
+          });
+          body.appendChild(tr);
+        });
+      }
+    }
+    renderLoyaltyCardPreview(getSelectedMember());
+  }
+
+  function findMemberByScanText(rawText) {
+    var txt = String(rawText || '').trim();
+    if (!txt) return { member: null, label: '' };
+
+    var uidMatch = txt.match(/[?&]member=([^&]+)/i);
+    var idMatch = txt.match(/[?&]id=([^&]+)/i);
+    var targetUid = uidMatch ? decodeURIComponent(uidMatch[1]) : '';
+    var targetId = idMatch ? decodeURIComponent(idMatch[1]) : txt;
+    var q = targetId.toLowerCase();
+
+    var found = loyaltyMembers.find(function (m) {
+      if (targetUid && m.uid === targetUid) return true;
+      if (m.uid.toLowerCase() === q) return true;
+      if (m.cardId.toLowerCase() === q) return true;
+      if (m.name.toLowerCase().indexOf(q) !== -1) return true;
+      if (m.email && m.email.toLowerCase() === q) return true;
+      return false;
+    }) || null;
+
+    return { member: found, label: targetId || targetUid || txt };
+  }
+
+  function showScanResult(member, rawLabel) {
+    var box = $('scanResult');
+    if (!box) return;
+    if (!member) {
+      scannedMemberUid = null;
+      $('scanName').textContent = 'Pelanggan Tidak Ditemui';
+      $('scanPoints').textContent = 'Kod "' + rawLabel + '" tiada dalam senarai ahli HOUS.';
+      $('btnScanStamp').style.display = 'none';
+      $('btnScanRedeem').style.display = 'none';
+      box.classList.add('show');
+      return;
+    }
+    scannedMemberUid = member.uid;
+    selectedMemberUid = member.uid;
+    renderLoyaltyAll();
+    $('scanName').textContent = member.name + ' · ' + member.cardId;
+    var left = Math.max(0, loyaltySettings.goal - member.stamps);
+    $('scanPoints').textContent = member.stamps >= loyaltySettings.goal
+      ? (member.stamps + ' / ' + loyaltySettings.goal + ' cop — Sasaran dicapai! Sedia untuk tebus ' + loyaltySettings.reward + '.')
+      : (member.stamps + ' / ' + loyaltySettings.goal + ' cop · Baki ' + left + ' lagi untuk ' + loyaltySettings.reward + '.');
+    $('btnScanStamp').style.display = '';
+    $('btnScanRedeem').style.display = member.stamps >= loyaltySettings.goal ? '' : 'none';
+    box.classList.add('show');
+  }
+
+  function handleQrDecoded(raw) {
+    var now = Date.now();
+    if (raw === lastScannedRaw && now - lastScannedTime < 3500) return;
+    lastScannedRaw = raw;
+    lastScannedTime = now;
+    var res = findMemberByScanText(raw);
+    showScanResult(res.member, res.label);
+    if (res.member) showToast('Kod QR dikesan: ' + res.member.name);
+  }
+
+  function stopScanner() {
+    clearInterval(scanTimer);
+    scanTimer = null;
+    if (scanStream) {
+      scanStream.getTracks().forEach(function (t) { t.stop(); });
+      scanStream = null;
+    }
+    if ($('scannerBox')) $('scannerBox').style.display = 'none';
+    if ($('btnScanToggle')) $('btnScanToggle').textContent = '📷 Mulakan Imbasan Kamera';
+  }
+
+  function startScanner() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Kamera tidak disokong pada pelayar ini. Gunakan carian manual.');
+      return;
+    }
+    var vid = $('scanVideo');
+    var cv = document.createElement('canvas');
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    $('scannerBox').style.display = 'block';
+    $('btnScanToggle').textContent = '⏹ Hentikan Imbasan';
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
+      scanStream = stream;
+      vid.srcObject = stream;
+      $('scanMsg').textContent = 'Halakan kamera ke kod QR kad kesetiaan pelanggan.';
+      scanTimer = setInterval(function () {
+        if (!scanStream || vid.readyState < 2 || typeof window.jsQR !== 'function') return;
+        cv.width = 320; cv.height = 240;
+        ctx.drawImage(vid, 0, 0, 320, 240);
+        try {
+          var imgData = ctx.getImageData(0, 0, 320, 240);
+          var code = window.jsQR(imgData.data, 320, 240, { inversionAttempts: 'dontInvert' });
+          if (code && code.data) handleQrDecoded(code.data);
+        } catch (e) {}
+      }, 360);
+    }).catch(function () {
+      showToast('Sila benarkan akses kamera pada pelayar untuk imbas QR.');
+      stopScanner();
+    });
+  }
+
+  $('btnScanToggle').addEventListener('click', function () {
+    if (scanStream) stopScanner();
+    else startScanner();
+  });
+  $('btnManualLookup').addEventListener('click', function () {
+    var val = $('manualQrInput').value.trim();
+    if (!val) { showToast('Masukkan ID kad, nama atau e-mel ahli.'); return; }
+    var res = findMemberByScanText(val);
+    showScanResult(res.member, res.label);
+  });
+  $('manualQrInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') $('btnManualLookup').click();
+  });
+  $('btnScanStamp').addEventListener('click', function () {
+    var m = loyaltyMembers.find(function (x) { return x.uid === scannedMemberUid; });
+    if (m) updateMemberStamps(m, 1);
+  });
+  $('btnScanRedeem').addEventListener('click', function () {
+    var m = loyaltyMembers.find(function (x) { return x.uid === scannedMemberUid; });
+    if (m) redeemMemberReward(m);
+  });
+  $('btnScanClose').addEventListener('click', function () {
+    $('scanResult').classList.remove('show');
+    scannedMemberUid = null;
+  });
+
+  $('lFlipCard').addEventListener('click', function () { $('lFlipCard').classList.toggle('flipped'); });
+  $('lBtnFlip').addEventListener('click', function () { $('lFlipCard').classList.toggle('flipped'); });
+  $('lBtnAdd').addEventListener('click', function () { updateMemberStamps(getSelectedMember(), 1); });
+  $('lBtnRemove').addEventListener('click', function () { updateMemberStamps(getSelectedMember(), -1); });
+  $('lBtnRedeem').addEventListener('click', function () { redeemMemberReward(getSelectedMember()); });
+  $('lBtnReset').addEventListener('click', function () {
+    var m = getSelectedMember();
+    if (!m || !housAdminDb) return;
+    if (!confirm('Reset cop ' + m.name + ' kepada 0?')) return;
+    housAdminDb.ref('members/' + m.uid).update({ stamps: 0, redeemed: false })
+      .then(function () { showToast('Cop ' + m.name + ' telah direset ke 0.'); });
+  });
+
+  $('lBtnAddCustomer').addEventListener('click', function () {
+    var inp = $('lNewName');
+    var name = inp.value.trim();
+    if (!name) { showToast('Masukkan nama pelanggan terlebih dahulu.'); return; }
+    if (!housAdminDb) { showToast('Firebase belum disambungkan.'); return; }
+    var uid = 'walkin_' + Date.now();
+    var cardId = formatCardId(uid);
+    housAdminDb.ref('members/' + uid).set({
+      name: name,
+      cardId: cardId,
+      email: '',
+      phone: '',
+      status: 'NOT ACTIVE',
+      stamps: 0,
+      redeemed: false,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    }).then(function () {
+      inp.value = '';
+      selectedMemberUid = uid;
+      showToast(name + ' ditambah (' + cardId + ')');
+    }).catch(function (err) { alert('Gagal tambah ahli: ' + err.message); });
+  });
+
+  $('lBtnSaveSettings').addEventListener('click', function () {
+    var goal = parseInt($('lInpGoal').value, 10);
+    var reward = $('lInpReward').value.trim() || 'Free Premium Haircut';
+    if (!goal || goal < 1 || goal > 30) { showToast('Bilangan cop mesti antara 1 hingga 30.'); return; }
+    loyaltySettings = { goal: goal, reward: reward };
+    if (housAdminDb) {
+      housAdminDb.ref('loyaltySettings').set(loyaltySettings)
+        .then(function () { showToast('Tetapan kad kesetiaan disimpan.'); })
+        .catch(function (err) { alert('Gagal simpan tetapan: ' + err.message); });
+    }
+    renderLoyaltyAll();
+  });
+
+  $('lBtnCsv').addEventListener('click', function () {
+    if (!loyaltyMembers.length) { showToast('Tiada data ahli untuk dieksport.'); return; }
+    var head = ['Nama', 'ID Kad', 'Email', 'Telefon', 'Cop', 'Sasaran', 'Status'];
+    var rows = loyaltyMembers.map(function (m) {
+      return [m.name, m.cardId, m.email, m.phone, m.stamps, loyaltySettings.goal, m.stamps >= loyaltySettings.goal ? 'Sedia Tebus' : 'Aktif'];
+    });
+    downloadCSV(head, rows);
+    showToast('CSV ahli kesetiaan dimuat turun.');
+  });
+
+  $('lBtnDownloadQr').addEventListener('click', function () {
+    var m = getSelectedMember();
+    var svg = document.querySelector('#lQrCode svg');
+    if (!m || !svg) return;
+    var img = new Image();
+    img.onload = function () {
+      var S = 420, pad = 28;
+      var cv = document.createElement('canvas');
+      cv.width = S; cv.height = S + 70;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, pad, pad, S - pad * 2, S - pad * 2);
+      ctx.fillStyle = '#141416'; ctx.textAlign = 'center';
+      ctx.font = 'bold 20px Poppins, Arial, sans-serif'; ctx.fillText('HOUS MEN SALON', S / 2, S + 6);
+      ctx.font = '14px Poppins, Arial, sans-serif'; ctx.fillText(m.name + ' · ' + m.cardId, S / 2, S + 30);
+      ctx.fillStyle = '#6a6c72'; ctx.font = '12px Poppins, Arial, sans-serif'; ctx.fillText('Tunjuk QR ini di kaunter untuk cop', S / 2, S + 52);
+      var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'HOUS-QR-' + m.cardId + '.png'; a.click();
+      showToast('QR dimuat turun.');
+    };
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(new XMLSerializer().serializeToString(svg))));
+  });
+
+  window.addEventListener('beforeunload', stopScanner);
+
   /* ============ INIT ============ */
   try { initCharts(); } catch (e) { console.warn('Carta gagal:', e); }
   $('year').textContent = new Date().getFullYear();
-  pinInput.focus();
+  if (emailInput) emailInput.focus();
 })();
 </script>
 
@@ -1002,7 +1782,5 @@ footer{border-top:1px solid var(--line-2);padding:24px 0;background:var(--bg-2)}
   document.getElementById('fav').href = IMG.icon;
 })();
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f944f7c5c9254f24bf21238b9ff42177","r":1,"spa":2}' crossorigin="anonymous"></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f944f7c5c9254f24bf21238b9ff42177","r":1,"spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
